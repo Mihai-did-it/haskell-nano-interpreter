@@ -26,8 +26,8 @@ execString s = execExpr (parseExpr s) `catch` exitError
 execExpr :: Expr -> IO Value
 --------------------------------------------------------------------------------
 execExpr e = return (eval prelude e) `catch` exitError
-
 --------------------------------------------------------------------------------
+
 -- | `parse s` returns the Expr representation of the String s
 --
 -- >>> parse "True"
@@ -90,8 +90,15 @@ parse = parseExpr
 
 exitError :: Error -> IO Value
 exitError (Error msg) = return (VErr msg)
-
 --------------------------------------------------------------------------------
+
+
+
+
+
+
+
+
 -- | `eval env e` evaluates the Nano expression `e` in the environment `env`
 --   (i.e. uses `env` for the values of the **free variables** in `e`),
 --   and throws an `Error "unbound variable"` if the expression contains
@@ -164,17 +171,143 @@ exitError (Error msg) = return (VErr msg)
 -- 1
 -- >>> execExpr (EApp "tail" el)
 -- (2 : [])
+
+
+
+
+
+
+
 --------------------------------------------------------------------------------
 eval :: Env -> Expr -> Value
 --------------------------------------------------------------------------------
-eval = error "TBD:eval"
+eval env expression =
+    case expression of
+        EInt number ->
+            let intValue = VInt number
+            in intValue
+        EBool boolValue ->
+            let boolResult = VBool boolValue
+            in boolResult
+        ENil ->
+            let nilValue = VNil
+            in nilValue
+        EVar variableName ->
+            let variableValue = lookupId variableName env
+            in variableValue
+        EBin operator expr1 expr2 ->
+            let value1 = eval env expr1
+                value2 = eval env expr2
+                operationResult = evalOp operator value1 value2
+            in operationResult
+        EIf conditionExpr thenExpr elseExpr ->
+            let conditionValue = eval env conditionExpr
+            in case conditionValue of
+                VBool True ->
+                    let trueResult = eval env thenExpr
+                    in trueResult
+                VBool False ->
+                    let falseResult = eval env elseExpr
+                    in falseResult
+                _ ->
+                    throw (Error "type error: condition must be a Bool")
+        ELet varName expr1 expr2 ->
+            let env' = extendEnv varName value1 env
+                value1 = eval env' expr1
+                letResult = eval env' expr2
+            in letResult
+        ELam paramName bodyExpr ->
+            let closureValue = VClos env paramName bodyExpr
+            in closureValue
+        EApp functionExpr argumentExpr ->
+            let functionValue = eval env functionExpr
+            in case functionValue of
+                VClos closureEnv param body ->
+                    let argumentValue = eval env argumentExpr
+                        extendedEnv = extendEnv param argumentValue closureEnv
+                        appResult = eval extendedEnv body
+                    in appResult
+                VPrim primitiveFunc ->
+                    let argumentValue = eval env argumentExpr
+                        primResult = primitiveFunc argumentValue
+                    in primResult
+                _ ->
+                    throw (Error "type error: application")
+
+
+
+
+
 
 --------------------------------------------------------------------------------
 evalOp :: Binop -> Value -> Value -> Value
 --------------------------------------------------------------------------------
-evalOp = error "TBD:evalOp"
-
+evalOp operator value1 value2 =
+    case operator of
+        Plus ->
+            case (value1, value2) of
+                (VInt intX, VInt intY) ->
+                    let sumValue = VInt (intX + intY)
+                    in sumValue
+                _ ->
+                    throw (Error "type error: Plus expects two integers")
+        Minus ->
+            case (value1, value2) of
+                (VInt intA, VInt intB) ->
+                    let diffValue = VInt (intA - intB)
+                    in diffValue
+                _ ->
+                    throw (Error "type error: Minus expects two integers")
+        Mul ->
+            case (value1, value2) of
+                (VInt num1, VInt num2) ->
+                    let productValue = VInt (num1 * num2)
+                    in productValue
+                _ ->
+                    throw (Error "type error: Mul expects two integers")
+        Eq ->
+            let equalityResult = VBool (value1 == value2)
+            in equalityResult
+        Ne ->
+            let inequalityResult = VBool (value1 /= value2)
+            in inequalityResult
+        Lt ->
+            case (value1, value2) of
+                (VInt val1, VInt val2) ->
+                    let lessThanResult = VBool (val1 < val2)
+                    in lessThanResult
+                _ ->
+                    throw (Error "type error: Lt expects two integers")
+        Le ->
+            case (value1, value2) of
+                (VInt numA, VInt numB) ->
+                    let lessEqualResult = VBool (numA <= numB)
+                    in lessEqualResult
+                _ ->
+                    throw (Error "type error: Le expects two integers")
+        And ->
+            case (value1, value2) of
+                (VBool boolX, VBool boolY) ->
+                    let andResult = VBool (boolX && boolY)
+                    in andResult
+                _ ->
+                    throw (Error "type error: And expects two booleans")
+        Or ->
+            case (value1, value2) of
+                (VBool boolA, VBool boolB) ->
+                    let orResult = VBool (boolA || boolB)
+                    in orResult
+                _ ->
+                    throw (Error "type error: Or expects two booleans")
+        Cons ->
+            let pairValue = VPair value1 value2
+            in pairValue
+        _ ->
+            throw (Error "type error: invalid operation")
 --------------------------------------------------------------------------------
+
+
+
 -- | `lookupId x env` returns the most recent
 --   binding for the variable `x` (i.e. the first
 --   from the left) in the list representing the
@@ -188,33 +321,115 @@ evalOp = error "TBD:evalOp"
 -- 2
 -- >>> lookupId "mickey" env0
 -- *** Exception: Error {errMsg = "unbound variable: mickey"}
+
+
 --------------------------------------------------------------------------------
 lookupId :: Id -> Env -> Value
 --------------------------------------------------------------------------------
-lookupId = error "TBD:lookupId"
-
+lookupId ident envList =
+    case envList of
+        [] ->
+            let errorMsg = "unbound variable: " ++ ident
+                errorValue = throw (Error errorMsg)
+            in errorValue
+        (pair : rest) ->
+            let keyVar = fst pair
+                valVar = snd pair
+            in if ident == keyVar then
+                   valVar
+               else
+                   lookupId ident rest
 
 --------------------------------------------------------------------------------
 -- | `extendEnv x v env` extends the environment by binding the value `v` to
 --   the variable `x`
+
+
 --------------------------------------------------------------------------------
 extendEnv :: Id -> Value -> Env -> Env
 --------------------------------------------------------------------------------
-extendEnv x v env = error "TBD:extendEnv"
+extendEnv identifier val envList =
+    let pair = (identifier, val)
+        updatedEnv = pair : envList
+    in updatedEnv
 
 
-prelude :: Env
-prelude =
-  [ -- HINT: you may extend this "built-in" environment
-    -- with some "operators" that you find useful...
-  ]
-
-env0 :: Env
-env0 =  [ ("z1", VInt 0)
-        , ("x" , VInt 1)
-        , ("y" , VInt 2)
-        , ("z" , VInt 3)
-        , ("z1", VInt 4)
-        ]
 
 --------------------------------------------------------------------------------
+prelude :: Env
+--------------------------------------------------------------------------------
+prelude = 
+    [ ("head", VPrim headFunction)
+    , ("tail", VPrim tailFunction)
+    , ("len", VPrim lengthFunction)
+    , ("sumList", VPrim sumFunction)
+    ]
+
+headFunction :: Value -> Value
+headFunction val =
+    case val of
+        VPair first _ ->
+            let headValue = first
+            in headValue
+        VNil ->
+            throw (Error "empty list")
+        _ ->
+            throw (Error "type error: expected list")
+
+tailFunction :: Value -> Value
+tailFunction value =
+    case value of
+        VPair _ rest ->
+            let tailValue = rest
+            in tailValue
+        VNil ->
+            throw (Error "empty list")
+        _ ->
+            throw (Error "type error: expected list")
+
+lengthFunction :: Value -> Value
+lengthFunction val =
+    case val of
+        VNil ->
+            let zeroLength = VInt 0
+            in zeroLength
+        VPair _ xs ->
+            let lenRest = lengthFunction xs
+            in case lenRest of
+                VInt n ->
+                    let newLength = VInt (n + 1)
+                    in newLength
+                _ ->
+                    throw (Error "type error: invalid list")
+        _ ->
+            throw (Error "type error: expected list")
+
+sumFunction :: Value -> Value
+sumFunction val =
+    case val of
+        VNil ->
+            let zeroSum = VInt 0
+            in zeroSum
+        VPair x xs ->
+            let sumRest = sumFunction xs
+            in case (x, sumRest) of
+                (VInt v1, VInt v2) ->
+                    let totalSum = VInt (v1 + v2)
+                    in totalSum
+                _ ->
+                    throw (Error "type error: invalid list")
+        _ ->
+            throw (Error "type error: expected list")
+
+
+
+
+--------------------------------------------------------------------------------
+env0 :: Env
+--------------------------------------------------------------------------------
+env0 = [ ("z1", VInt 0)
+       , ("x", VInt 1)
+       , ("y", VInt 2)
+       , ("z", VInt 3)
+       , ("z1", VInt 4)
+       ]

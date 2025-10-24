@@ -1,2 +1,28 @@
-[![Open in Codespaces](https://classroom.github.com/assets/launch-codespace-2972f46106e565e64193e422d61a12cf1da4916b45550586e14ef0a7c637dd04.svg)](https://classroom.github.com/open-in-codespaces?assignment_repo_id=17185084)
-See wiki for instructions https://github.com/UCSC-CSE-114A/04-nano/wiki/README
+# Haskell Nano Interpreter
+
+A miniature interpreter written in Haskell that implements a small functional programming language called *Nano*.  
+The project demonstrates compiler front-end design: lexing, parsing, and evaluation of expressions using recursive data structures.
+
+## Overview
+The Nano language supports basic arithmetic, variable bindings, function definitions, and application.  
+The interpreter’s structure mirrors that of real-world functional language interpreters — a clean pipeline from text to value.
+
+### Core Components
+- **Lexer.x** – Tokenizes source code into identifiers, operators, and keywords using Alex.
+- **Parser.y** – Defines the Nano grammar and builds an abstract syntax tree (AST) using Happy.
+- **Types.hs** – Declares the core data types and expression representation.
+- **Eval.hs** – Implements evaluation semantics with recursion and lexical scoping.
+
+## Features
+- Arithmetic (`+`, `-`, `*`, `/`)
+- Conditionals (`if`, `then`, `else`)
+- Let bindings (`let x = ... in ...`)
+- Function definitions and application
+- Nested scopes with closures
+- Error handling for unbound variables
+
+## Build & Run
+Build using Stack:
+```bash
+stack build
+stack run
